@@ -7,6 +7,9 @@ import {
   signInWithPopup
 } from 'firebase/auth';
 import { auth, db } from '../firebase';
+import { isOpsAdmin } from '../opsAdmins';
+
+const NOT_ADMIN_MSG = 'This account does not have access to the Ops Console. Sign in with an admin account.';
 import {
   collection,
   onSnapshot,
@@ -254,7 +257,13 @@ export default function OpsDashboard({ onExit }) {
   // Listen to Firebase Auth state
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
+      if (user && !isOpsAdmin(user)) {
+        await signOut(auth).catch(() => {});
+        localStorage.removeItem('chipinn_ops_token');
+        setCurrentUser(null);
+        setToken('');
+        setAuthError(NOT_ADMIN_MSG);
+      } else if (user) {
         setCurrentUser(user);
         try {
           const idToken = await user.getIdToken();
@@ -265,9 +274,8 @@ export default function OpsDashboard({ onExit }) {
         }
       } else {
         setCurrentUser(null);
-        if (!localStorage.getItem('chipinn_ops_token')?.startsWith('offline_token_')) {
-          setToken('');
-        }
+        localStorage.removeItem('chipinn_ops_token');
+        setToken('');
       }
       setAuthChecking(false);
     });
@@ -294,22 +302,17 @@ export default function OpsDashboard({ onExit }) {
 
     try {
       const cred = await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
+      if (!isOpsAdmin(cred.user)) {
+        await signOut(auth).catch(() => {});
+        setAuthError(NOT_ADMIN_MSG);
+        return;
+      }
       const idToken = await cred.user.getIdToken();
       setCurrentUser(cred.user);
       setToken(idToken);
       localStorage.setItem('chipinn_ops_token', idToken);
       notify(`Welcome back, ${cred.user.email}`);
     } catch (err) {
-      // Emergency local fallback for offline development
-      if (passwordInput === 'chipinn2026') {
-        const dummyToken = 'offline_token_' + Date.now();
-        localStorage.setItem('chipinn_ops_token', dummyToken);
-        setToken(dummyToken);
-        notify('Logged in (Local Passcode Mode)');
-        setIsAuthenticating(false);
-        return;
-      }
-
       console.error('Firebase Auth error:', err);
       let errorMsg = 'Authentication failed. Please check your credentials.';
       if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
@@ -334,6 +337,11 @@ export default function OpsDashboard({ onExit }) {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       const cred = await signInWithPopup(auth, provider);
+      if (!isOpsAdmin(cred.user)) {
+        await signOut(auth).catch(() => {});
+        setAuthError(NOT_ADMIN_MSG);
+        return;
+      }
       const idToken = await cred.user.getIdToken();
       setCurrentUser(cred.user);
       setToken(idToken);
