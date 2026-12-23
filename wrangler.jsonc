@@ -1,0 +1,11 @@
+{
+  // Cloudflare settings for chipinntech.com. The name must match the Worker in the dashboard.
+  "name": "chipinntech",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths open the app, which is how /ops loads.
+    "not_found_handling": "single-page-application"
+  },
+  "observability": { "enabled": true }
+}
