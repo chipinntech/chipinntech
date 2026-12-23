@@ -63,11 +63,11 @@ All essential SEO assets and Google crawling configurations are pre-installed in
 ### Steps to Index on Google:
 1. **Google Search Console**:
    - Go to [search.google.com/search-console](https://search.google.com/search-console).
-   - Add your domain (`https://chipnntech.com`).
+   - Add your domain (`https://chipinntech.com`).
 2. **Submit Sitemap**:
    - Under **Sitemaps**, enter `sitemap.xml` and click **Submit**.
 3. **Request Immediate Indexing**:
-   - In the top search bar ("Inspect any URL"), paste `https://chipnntech.com/`.
+   - In the top search bar ("Inspect any URL"), paste `https://chipinntech.com/`.
    - Click **"Test Live URL"** and then **"Request Indexing"**. Google will typically index the homepage within 24–48 hours.
 4. **Verify Rich Snippets**:
    - Test your live URL on [search.google.com/test/rich-results](https://search.google.com/test/rich-results) to verify the structured data.

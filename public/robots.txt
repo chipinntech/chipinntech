@@ -9,4 +9,4 @@ Allow: /
 User-agent: Bingbot
 Allow: /
 
-Sitemap: https://chipnntech.com/sitemap.xml
+Sitemap: https://chipinntech.com/sitemap.xml

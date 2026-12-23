@@ -27,8 +27,6 @@ default_origins = [
     "http://127.0.0.1:5173",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
-    "https://chipnntech.com",
-    "https://www.chipnntech.com",
     "https://chipinntech.com",
     "https://www.chipinntech.com"
 ]
