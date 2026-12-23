@@ -8,7 +8,7 @@
     "binding": "ASSETS",
     // Unknown paths open the app.
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/ops"]
   },
   // Product keys and daily totals for the Ops Console.
   "durable_objects": { "bindings": [{ "name": "OPS_STORE", "class_name": "OpsStore" }] },

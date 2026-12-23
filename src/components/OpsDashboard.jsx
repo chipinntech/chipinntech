@@ -319,7 +319,9 @@ export default function OpsDashboard({ onExit }) {
       notify(`Signed in as ${cred.user.displayName || cred.user.email}`);
     } catch (err) {
       console.error('Google Sign-in error:', err);
-      if (err.code !== 'auth/popup-closed-by-user') {
+      if (err.code === 'auth/unauthorized-domain') {
+        setAuthError('Google sign-in only works at chipinntech.com/ops. Open that address and try again.');
+      } else if (err.code !== 'auth/popup-closed-by-user') {
         setAuthError(err.message || 'Google Sign-in failed. Please ensure Google provider is enabled in Firebase Console.');
       }
     } finally {
