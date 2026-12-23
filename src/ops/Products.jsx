@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import { ChevronRight, Copy } from 'lucide-react';
 import { agoText, dayText, metricText, productStatus } from './format';
 import { Pill, Sheet } from './ui';
+import { useProductKey } from './useProductKey';
 
 export function ProductCard({ product, onOpen }) {
   const status = productStatus(product);
@@ -32,35 +32,7 @@ export function ProductCard({ product, onOpen }) {
 }
 
 export function ProductSheet({ product, products, onClose }) {
-  const [key, setKey] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-
-  const run = async (work) => {
-    setBusy(true);
-    setMessage('');
-    try {
-      await work();
-    } catch (err) {
-      setMessage(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const create = () => {
-    if (product.connected && !window.confirm(`Make a new key for ${product.name}? The old key stops working at once.`)) return;
-    run(async () => setKey(await products.createKey(product.id)));
-  };
-  const cancel = () => {
-    if (!window.confirm(`Disconnect ${product.name}? It can no longer send figures.`)) return;
-    run(async () => {
-      await products.cancelKey(product.id);
-      setKey('');
-      setMessage('Disconnected.');
-    });
-  };
-  const copy = () =>
-    navigator.clipboard.writeText(key).then(() => setMessage('Copied.'), () => setMessage('Press and hold the key to copy it.'));
+  const { key, busy, message, create, cancel, copy } = useProductKey(product, products);
 
   return (
     <Sheet title={product.name} onClose={onClose}>
@@ -76,7 +48,7 @@ export function ProductSheet({ product, products, onClose }) {
           <>
             <p className="op-note">Copy this key now. It is shown only once. Put it in {product.name} and nowhere else.</p>
             <code className="op-key">{key}</code>
-            <button type="button" className="op-btn" onClick={copy}><Copy size={16} /> Copy key</button>
+            <button type="button" className="op-btn" onClick={() => copy(key, 'Copied.', 'Press and hold the key to copy it.')}><Copy size={16} /> Copy key</button>
           </>
         ) : (
           <>

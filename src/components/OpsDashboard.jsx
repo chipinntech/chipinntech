@@ -10,6 +10,7 @@ import { auth, db, allChangesSaved, clearSavedRecords } from '../firebase';
 import { isOpsAdmin } from '../opsAdmins';
 import OpsPhone from '../ops/OpsPhone';
 import PhoneSignIn from '../ops/PhoneSignIn';
+import ProductsDesktop from '../ops/ProductsDesktop';
 import { useIsPhone, useOpsWorker } from '../ops/device';
 import { SAVED, useProducts } from '../ops/useProducts';
 
@@ -27,6 +28,7 @@ import {
 } from 'firebase/firestore';
 import {
   LayoutDashboard,
+  Boxes,
   Wallet,
   Users,
   Package,
@@ -489,7 +491,7 @@ export default function OpsDashboard({ onExit }) {
     notify('Clean live data refreshed from Firestore');
   };
 
-  const products = useProducts(isPhone && currentUser);
+  const products = useProducts(currentUser);
 
   // Changes made on the phone. Firestore applies them on this device at once and
   // sends them when there is a connection, so nothing here waits for the server.
@@ -914,6 +916,13 @@ export default function OpsDashboard({ onExit }) {
             onClick={() => setActiveTab('overview')}
           />
           <SidebarPill
+            active={activeTab === 'products'}
+            icon={<Boxes size={18} />}
+            label="Products"
+            count={products.list?.filter((p) => p.connected).length ?? 0}
+            onClick={() => setActiveTab('products')}
+          />
+          <SidebarPill
             active={activeTab === 'finances'}
             icon={<Wallet size={18} />}
             label="Finances & Cash"
@@ -1058,6 +1067,7 @@ export default function OpsDashboard({ onExit }) {
               <ChevronRight size={14} color="#94a3b8" />
               <span style={{ color: '#0f172a', fontWeight: 800 }}>
                 {activeTab === 'overview' && 'Executive Overview'}
+                {activeTab === 'products' && 'Products'}
                 {activeTab === 'finances' && 'Financial Ledger & Cash Flow'}
                 {activeTab === 'employees' && 'Company Employees'}
                 {activeTab === 'inventory' && 'Hardware Stock & Parts'}
@@ -1088,7 +1098,7 @@ export default function OpsDashboard({ onExit }) {
               onClick={fetchAllData}
               disabled={isLoading}
               style={{
-                display: 'flex',
+                display: activeTab === 'products' ? 'none' : 'flex',
                 alignItems: 'center',
                 gap: '6px',
                 padding: '9px 16px',
@@ -1107,6 +1117,13 @@ export default function OpsDashboard({ onExit }) {
             </button>
 
             {/* Context-Aware Action Pill Button */}
+            {activeTab === 'products' && (
+              <button onClick={async () => { if (await products.reload()) notify('Products refreshed'); }} style={primaryPillBtnStyle}>
+                <RefreshCw size={15} />
+                <span>Refresh</span>
+              </button>
+            )}
+
             {activeTab === 'finances' && (
               <button onClick={() => setModalType('finance')} style={primaryPillBtnStyle}>
                 <Plus size={15} />
@@ -1217,6 +1234,11 @@ export default function OpsDashboard({ onExit }) {
               </div>
             </div>
           )}
+
+          {/* =================================================================== */}
+          {/* PRODUCTS */}
+          {/* =================================================================== */}
+          {activeTab === 'products' && <ProductsDesktop products={products} />}
 
           {/* =================================================================== */}
           {/* TAB 1: EXECUTIVE OVERVIEW */}

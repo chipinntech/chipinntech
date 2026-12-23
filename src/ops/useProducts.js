@@ -25,15 +25,17 @@ export function useProducts(user) {
   }, [user]);
 
   const load = useCallback(async () => {
-    if (!user) return;
+    if (!user) return false;
     try {
       const { products } = await call('');
       if (!Array.isArray(products)) throw new Error('The figures could not be loaded.');
       setList(products);
       setError('');
       localStorage.setItem(SAVED, JSON.stringify(products));
+      return true;
     } catch (err) {
       setError(navigator.onLine ? err.message : 'You are offline.');
+      return false;
     }
   }, [user, call]);
 
