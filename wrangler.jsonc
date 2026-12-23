@@ -7,5 +7,7 @@
     // Unknown paths open the app, which is how /ops loads.
     "not_found_handling": "single-page-application"
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Needed by "wrangler preview", which Cloudflare runs for every branch except main.
+  "previews": {}
 }
