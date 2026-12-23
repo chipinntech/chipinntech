@@ -1,13 +1,22 @@
 {
   // Cloudflare settings for chipinntech.com. The name must match the Worker in the dashboard.
   "name": "chipinntech",
+  "main": "./worker/index.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
-    // Unknown paths open the app, which is how /ops loads.
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    // Unknown paths open the app.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
+  // Product keys and daily totals for the Ops Console.
+  "durable_objects": { "bindings": [{ "name": "OPS_STORE", "class_name": "OpsStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OpsStore"] }],
   "observability": { "enabled": true },
-  // Needed by "wrangler preview", which Cloudflare runs for every branch except main.
-  "previews": {}
+  // Used by "wrangler preview", which Cloudflare runs for every branch except main.
+  // Each preview gets its own empty store, so testing never touches real figures.
+  "previews": {
+    "durable_objects": { "bindings": [{ "name": "OPS_STORE", "class_name": "OpsStore" }] }
+  }
 }

@@ -6,8 +6,12 @@ import {
   GoogleAuthProvider,
   signInWithPopup
 } from 'firebase/auth';
-import { auth, db } from '../firebase';
+import { auth, db, allChangesSaved, clearSavedRecords } from '../firebase';
 import { isOpsAdmin } from '../opsAdmins';
+import OpsPhone from '../ops/OpsPhone';
+import PhoneSignIn from '../ops/PhoneSignIn';
+import { useIsPhone, useOpsWorker } from '../ops/device';
+import { SAVED, useProducts } from '../ops/useProducts';
 
 const NOT_ADMIN_MSG = 'This account does not have access to the Ops Console. Sign in with an admin account.';
 import {
@@ -62,7 +66,6 @@ import {
   Eye
 } from 'lucide-react';
 
-const API_BASE = 'http://127.0.0.1:8000';
 
 // Purge any residual mock/dummy data from previous local test sessions
 const purgeAllLegacyMockData = () => {
@@ -85,10 +88,10 @@ const purgeAllLegacyMockData = () => {
       try { localStorage.removeItem(key); } catch { }
     });
 
-    // Deep wipe: clear any key prefixed with chipinn_ops_ except auth token
+    // Clear old copies of company records, keeping only the auth token
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i);
-      if (key && key.startsWith('chipinn_ops_') && key !== 'chipinn_ops_token') {
+      if (key && (key.startsWith('chipinn_live_') || (key.startsWith('chipinn_ops_') && key !== 'chipinn_ops_token'))) {
         try { localStorage.removeItem(key); } catch { }
       }
     }
@@ -97,14 +100,11 @@ const purgeAllLegacyMockData = () => {
 
 purgeAllLegacyMockData();
 
-const INITIAL_FINANCES = [];
-const INITIAL_EMPLOYEES = [];
-const INITIAL_INVENTORY = [];
-const INITIAL_CLIENTS = [];
-const INITIAL_MILESTONES = [];
-const INITIAL_DOCS = [];
 
 export default function OpsDashboard({ onExit }) {
+  const isPhone = useIsPhone();
+  useOpsWorker();
+
   // Purge any stale storage immediately on component mount
   useEffect(() => {
     purgeAllLegacyMockData();
@@ -137,42 +137,12 @@ export default function OpsDashboard({ onExit }) {
   const [financeTypeFilter, setFinanceTypeFilter] = useState('all');
 
   // Persistent Live Data States - Real business data with offline-first local cache
-  const [finances, setFinances] = useState(() => {
-    try {
-      const saved = localStorage.getItem('chipinn_live_finances_v1');
-      return saved ? JSON.parse(saved) : [];
-    } catch { return []; }
-  });
-  const [employees, setEmployees] = useState(() => {
-    try {
-      const saved = localStorage.getItem('chipinn_live_employees_v1');
-      return saved ? JSON.parse(saved) : [];
-    } catch { return []; }
-  });
-  const [inventory, setInventory] = useState(() => {
-    try {
-      const saved = localStorage.getItem('chipinn_live_inventory_v1');
-      return saved ? JSON.parse(saved) : [];
-    } catch { return []; }
-  });
-  const [clients, setClients] = useState(() => {
-    try {
-      const saved = localStorage.getItem('chipinn_live_clients_v1');
-      return saved ? JSON.parse(saved) : [];
-    } catch { return []; }
-  });
-  const [milestones, setMilestones] = useState(() => {
-    try {
-      const saved = localStorage.getItem('chipinn_live_milestones_v1');
-      return saved ? JSON.parse(saved) : [];
-    } catch { return []; }
-  });
-  const [docs, setDocs] = useState(() => {
-    try {
-      const saved = localStorage.getItem('chipinn_live_docs_v1');
-      return saved ? JSON.parse(saved) : [];
-    } catch { return []; }
-  });
+  const [finances, setFinances] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [inventory, setInventory] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [milestones, setMilestones] = useState([]);
+  const [docs, setDocs] = useState([]);
 
   // Dynamic live computed overview from real business records
   const overview = useMemo(() => {
@@ -225,7 +195,7 @@ export default function OpsDashboard({ onExit }) {
         description: `${c.meters_ordered}x Unity Meter Order (${c.property_type || 'Residential'})`,
         party: c.name
       }))
-    ].slice(0, 8);
+    ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
 
     return {
       income_total_ghc: income,
@@ -358,6 +328,7 @@ export default function OpsDashboard({ onExit }) {
   };
 
   const handleLogout = async () => {
+    if (!(await allChangesSaved()) && !window.confirm('Some changes have not reached the server yet. Sign out and lose them?')) return;
     try {
       await signOut(auth);
     } catch (e) {
@@ -366,7 +337,9 @@ export default function OpsDashboard({ onExit }) {
     localStorage.removeItem('chipinn_ops_token');
     setToken('');
     setCurrentUser(null);
-    notify('Console session closed');
+    localStorage.removeItem(SAVED);
+    await clearSavedRecords();
+    window.location.reload();
   };
 
   // Real-time Cloud Firestore synchronization across all screens
@@ -421,19 +394,8 @@ export default function OpsDashboard({ onExit }) {
             ...dDoc.data(),
             is_live_firestore: true
           }))
-          .filter((f) => {
-            const party = (f.party || '').toLowerCase();
-            const desc = (f.description || '').toLowerCase();
-            return (
-              !party.includes('shell') &&
-              !party.includes('precision') &&
-              !desc.includes('site inspection') &&
-              !desc.includes('enclosure casing')
-            );
-          })
           .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         setFinances(liveFinances);
-        try { localStorage.setItem('chipinn_live_finances_v1', JSON.stringify(liveFinances)); } catch {}
       },
       (err) => {
         console.warn('Finances listener (offline/local fallback):', err.message);
@@ -449,18 +411,8 @@ export default function OpsDashboard({ onExit }) {
             id: dDoc.id,
             ...dDoc.data(),
             is_live_firestore: true
-          }))
-          .filter((e) => {
-            const name = (e.name || '').toLowerCase();
-            return (
-              !name.includes('kofi boateng') &&
-              !name.includes('emmanuel osei') &&
-              !name.includes('derrick addo') &&
-              !name.includes('sarah lamptey')
-            );
-          });
+          }));
         setEmployees(liveEmployees);
-        try { localStorage.setItem('chipinn_live_employees_v1', JSON.stringify(liveEmployees)); } catch {}
       },
       (err) => {
         console.warn('Employees listener (offline/local fallback):', err.message);
@@ -476,20 +428,8 @@ export default function OpsDashboard({ onExit }) {
             id: dDoc.id,
             ...dDoc.data(),
             is_live_firestore: true
-          }))
-          .filter((i) => {
-            const name = (i.item_name || '').toLowerCase();
-            return (
-              !name.includes('unity meter 3-in-1 (assembled)') &&
-              !name.includes('split-core') &&
-              !name.includes('fire-retardant') &&
-              !name.includes('sts 100a') &&
-              !name.includes('esp32 iot') &&
-              !name.includes('fluke true-rms')
-            );
-          });
+          }));
         setInventory(liveInventory);
-        try { localStorage.setItem('chipinn_live_inventory_v1', JSON.stringify(liveInventory)); } catch {}
       },
       (err) => {
         console.warn('Inventory listener (offline/local fallback):', err.message);
@@ -505,18 +445,8 @@ export default function OpsDashboard({ onExit }) {
             id: dDoc.id,
             ...dDoc.data(),
             is_live_firestore: true
-          }))
-          .filter((m) => {
-            const title = (m.title || '').toLowerCase();
-            return (
-              !title.includes('deploy first 1,000') &&
-              !title.includes('chipinn sense') &&
-              !title.includes('gridguard') &&
-              !title.includes('distributed clean solar')
-            );
-          });
+          }));
         setMilestones(liveMilestones);
-        try { localStorage.setItem('chipinn_live_milestones_v1', JSON.stringify(liveMilestones)); } catch {}
       },
       (err) => {
         console.warn('Milestones listener (offline/local fallback):', err.message);
@@ -532,17 +462,8 @@ export default function OpsDashboard({ onExit }) {
             id: dDoc.id,
             ...dDoc.data(),
             is_live_firestore: true
-          }))
-          .filter((d) => {
-            const title = (d.title || '').toLowerCase();
-            return (
-              !title.includes('hardware architecture') &&
-              !title.includes('energy commission') &&
-              !title.includes('non-intrusive')
-            );
-          });
+          }));
         setDocs(liveDocs);
-        try { localStorage.setItem('chipinn_live_docs_v1', JSON.stringify(liveDocs)); } catch {}
         setIsLoading(false);
       },
       (err) => {
@@ -564,6 +485,23 @@ export default function OpsDashboard({ onExit }) {
   const fetchAllData = () => {
     purgeAllLegacyMockData();
     notify('Clean live data refreshed from Firestore');
+  };
+
+  const products = useProducts(isPhone && currentUser);
+
+  // Changes made on the phone. Firestore applies them on this device at once and
+  // sends them when there is a connection, so nothing here waits for the server.
+  const send = (write, done) => {
+    write.catch((err) => {
+      console.warn('Save failed:', err.message);
+      notify('That did not save. Check that you are signed in and try again.');
+    });
+    notify(done);
+  };
+  const records = {
+    add: (name, data) => send(addDoc(collection(db, name), { ...data, createdAt: serverTimestamp() }), 'Saved'),
+    update: (name, id, data) => send(updateDoc(doc(db, name, id), data), 'Updated'),
+    remove: (name, id) => send(deleteDoc(doc(db, name, id)), 'Deleted'),
   };
 
   // Filtered Financial Log
@@ -603,6 +541,35 @@ export default function OpsDashboard({ onExit }) {
   // ---------------------------------------------------------------------------
   // 1. CLEAN LOCK SCREEN
   // ---------------------------------------------------------------------------
+  if (isPhone && !token) {
+    return (
+      <PhoneSignIn
+        email={emailInput}
+        password={passwordInput}
+        onEmail={setEmailInput}
+        onPassword={setPasswordInput}
+        onSubmit={handleLogin}
+        onGoogle={handleGoogleLogin}
+        busy={isAuthenticating}
+        error={authError}
+        onExit={onExit}
+      />
+    );
+  }
+
+  if (isPhone) {
+    return (
+      <OpsPhone
+        data={{ overview, finances, clients, employees, inventory, milestones, docs }}
+        products={products}
+        records={records}
+        email={currentUser?.email || ''}
+        message={notification}
+        onSignOut={handleLogout}
+      />
+    );
+  }
+
   if (!token) {
     return (
       <div style={{

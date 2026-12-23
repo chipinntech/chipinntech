@@ -25,6 +25,24 @@ function pagesHtml() {
             .replace(/((?:og|twitter):url" content=")[^"]*/g, `$1${SITE_URL}${path}`),
         })
       }
+      // The Ops Console installs as its own app and stays out of search.
+      this.emitFile({
+        type: 'asset',
+        fileName: 'ops.html',
+        source: source
+          .replaceAll(escapeHtml(home.title), 'ChipInn Ops')
+          .replace(/(name="robots" content=")[^"]*/, '$1noindex, nofollow')
+          .replace(/\s*<link rel="canonical"[^>]*>/, '')
+          .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, '')
+          .replace('content="width=device-width, initial-scale=1.0"', 'content="width=device-width, initial-scale=1.0, viewport-fit=cover"')
+          .replace('/site.webmanifest', '/ops.webmanifest')
+          .replace('href="/apple-touch-icon.png"', 'href="/ops-apple-touch-icon.png"')
+          .replace('</head>', `  <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ChipInn Ops" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  </head>`),
+      })
     },
   }
 }

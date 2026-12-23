@@ -22,6 +22,16 @@ npm run preview
 
 ---
 
+## Ops Console
+
+`/ops` is the private company console. Computers get the full console (`src/components/OpsDashboard.jsx`), phones get an installable app (`src/ops/`).
+
+- **Access:** only the emails in `src/opsAdmins.js`. `firestore.rules` repeats the list and must be published in Firebase when it changes.
+- **Product totals:** each product posts numbers to `/api/report` with its own key (`worker/`). Make or cancel keys in the phone app, then run the matching file from `worker/reports/` in that product's Supabase.
+- **Tests:** `npm test`
+
+---
+
 ## 🌐 Hosting & Deployment Guide
 
 This application is fully optimized and pre-configured for instant zero-configuration deployment to all major cloud hosting platforms:

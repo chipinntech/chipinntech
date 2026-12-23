@@ -11,15 +11,8 @@ service cloud.firestore {
         ];
     }
 
-    // Public web order reservations from the marketing site:
-    // anyone may place an order, only admins may see or change orders.
-    match /orders/{orderId} {
-      allow create: if true;
-      allow read, update, delete: if isAdmin();
-    }
-
-    // All internal operations (finances, employees, inventory,
-    // milestones, docs) are admin-only.
+    // Everything is admin-only. The website no longer takes orders, so there is
+    // no public write.
     match /{document=**} {
       allow read, write: if isAdmin();
     }

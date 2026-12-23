@@ -106,3 +106,4 @@ ehthumbs.db
 # ------------------------------------------------------------------------------
 screenshots_backup/
 Screenshot *.png
+.wrangler/
